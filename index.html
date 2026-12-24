@@ -46,9 +46,22 @@ input:focus,select:focus{outline:none;border-color:var(--acc)}
 .qrbox{background:#fff;padding:10px;border-radius:12px;display:inline-block}
 .err{color:#ff8080;font-size:12.5px;margin-top:8px}
 @media print{.tabs,header,.btn{display:none!important}body{background:#fff;color:#000}.card{border:0;background:#fff}.qrbox{border:1px solid #000}}
+.mrow{display:flex;flex-direction:column;gap:10px;padding:14px 0;border-bottom:1px solid var(--line3)}
+.mrow:last-child{border-bottom:0}
+.mrow .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.mrow .nm{font-weight:800;font-size:16.5px}
+.mrow .sub{font-size:12.5px;color:var(--mut);margin-top:3px;line-height:1.6}
+.mrow .acts{display:flex;gap:8px;flex-wrap:wrap}
+.wa{background:rgba(37,211,102,.12);border:1px solid rgba(37,211,102,.45);color:#1f9d55;display:inline-flex;align-items:center;text-decoration:none}
+.big{font-size:30px}
+.alert{margin-top:10px;border-radius:14px;padding:12px;font-weight:800;font-size:15px;text-align:center}
+.alert.r{background:rgba(240,90,90,.12);border:1px solid rgba(240,90,90,.45);color:#d43b3b}
+.alert.y{background:var(--accbg);border:1px solid var(--accbr);color:var(--acc)}
+.gear{background:var(--card2);border:1px solid var(--line);color:var(--ink2);border-radius:999px;padding:7px 12px;font-size:15px;cursor:pointer;margin-inline-start:8px}
+.row .nm{font-size:16px}
 </style></head><body>
 <div class="wrap">
-  <header><div class="g" id="gname">منظومة الجيم</div><button class="o" id="out" style="display:none">خروج</button></header>
+  <header><div class="g" id="gname">منظومة الجيم</div><div style="display:flex;align-items:center"><button class="gear" id="setg" style="display:none">⚙</button><button class="o" id="out" style="display:none">خروج</button></div></header>
   <div id="app"></div>
 </div>
 <nav class="tabs" id="tabs" style="display:none"></nav>
@@ -60,7 +73,10 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;",
 async function api(p,opt){ opt=opt||{}; const h=Object.assign({"Content-Type":"application/json"},opt.headers||{}); if(tok) h["x-token"]=tok;
   const r=await fetch(p,Object.assign({},opt,{headers:h})); const d=await r.json().catch(()=>({}));
   if(!r.ok) throw new Error(d.error||"خطأ"); return d; }
-function daysAr(n){ if(n<0) return "خلص من "+Math.abs(n)+" يوم"; if(n===0) return "آخر يوم النهاردة"; return "فاضل "+n+" يوم"; }
+function daysAr(n){ if(n<0){ const k=Math.abs(n); return "خلص من "+k+(k>=3&&k<=10?" أيام":" يوم"); } if(n===0) return "آخر يوم النهاردة"; if(n===1) return "فاضل يوم"; if(n===2) return "فاضل يومين"; if(n<=10) return "فاضل "+n+" أيام"; return "فاضل "+n+" يوم"; }
+function ar2en(v){ return String(v==null?"":v).replace(/[\u0660-\u0669]/g,d=>String("\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669".indexOf(d))); }
+function waLink(m){ let p=String(m.phone||"").replace(/\D/g,""); if(!p) return ""; if(p.indexOf("00")===0) p=p.slice(2); if(p.charAt(0)==="0") p="20"+p.slice(1); else if(p.length===10) p="20"+p; return "https://wa.me/"+p+"?text="+encodeURIComponent("اشتراكك في الجيم خلص، تعالى جدد 💪"); }
+function beep(ok){ try{ const A=window.AudioContext||window.webkitAudioContext; const a=new A(); const o=a.createOscillator(),g=a.createGain(); o.connect(g); g.connect(a.destination); o.type="sine"; o.frequency.value=ok?880:320; g.gain.setValueAtTime(0.001,a.currentTime); g.gain.exponentialRampToValueAtTime(0.25,a.currentTime+0.02); g.gain.exponentialRampToValueAtTime(0.001,a.currentTime+0.4); o.start(); o.stop(a.currentTime+0.42); }catch(e){} }
 function chip(m){ const c=m.status==="ok"?"ok":(m.status==="soon"?"soon":"exp"); return '<span class="chip '+c+'">'+esc(daysAr(m.daysLeft))+'</span>'; }
 
 function loginView(){ return '<div class="card"><h2>دخول الإدارة</h2>'
@@ -69,12 +85,19 @@ function loginView(){ return '<div class="card"><h2>دخول الإدارة</h2>
   +'<div class="err" id="e"></div><button class="btn" id="go">دخول</button></div>'; }
 
 function checkinView(){
+  const need=(S.members||[]).filter(m=>m.status==="soon"||m.status==="expired");
   return '<div class="card"><h2>تسجيل الدخول</h2>'
    +'<div class="muted">قرّب الكارت من القارئ، أو اكتب الكود، أو استخدم كاميرا الموبايل.</div>'
-   +'<input id="code" placeholder="G0001" style="margin-top:10px;text-align:center;font-size:20px;letter-spacing:2px" autocomplete="off">'
+   +'<input id="code" placeholder="G0001" style="margin-top:10px;text-align:center;font-size:22px;letter-spacing:2px" autocomplete="off">'
    +'<button class="btn" id="do">تسجيل</button>'
    +'<button class="btn ghost" id="cam">📷 مسح بالكاميرا</button>'
    +'<div id="res"></div></div>'
+   +(need.length?'<div class="card"><h2>محتاجين تجديد ('+need.length+')</h2>'
+     +need.slice(0,12).map(m=>{const w=waLink(m);return '<div class="mrow"><div class="top"><div><div class="nm">'+esc(m.name)+'</div>'
+      +'<div class="sub">'+esc(m.code)+' · لحد '+esc(m.end)+'</div></div>'+chip(m)+'</div>'
+      +'<div class="acts"><button class="btn sm" data-renew="'+m.id+'">تجديد</button>'
+      +(w?'<a class="btn sm wa" href="'+w+'" target="_blank" rel="noopener">واتساب</a>':'')
+      +'</div></div>';}).join("")+'</div>':'')
    +'<div class="card"><h2>دخلوا النهاردة ('+(S.checkins||[]).length+')</h2>'
    +(S.checkins.length?S.checkins.map(c=>'<div class="row"><div><div class="nm">'+esc(c.name)+'</div><div class="sub">'+esc(c.time)+'</div></div></div>').join(""):'<div class="muted">لسه محدش دخل.</div>')
    +'</div>';
@@ -86,17 +109,27 @@ function membersView(){
   return '<div class="card"><h2>الأعضاء ('+S.members.length+')</h2>'
    +'<input id="q" placeholder="ابحث بالاسم أو الكود أو الموبايل" value="'+esc(S.q||"")+'">'
    +'<button class="btn" id="addm">+ عضو جديد</button></div>'
-   +'<div class="card">'+(list.length?list.map(m=>'<div class="row"><div><div class="nm">'+esc(m.name)+' <span class="muted">'+esc(m.code)+'</span></div>'
-      +'<div class="sub">'+esc(m.planName)+' · لحد '+esc(m.end)+'</div></div>'
-      +'<div class="sp">'+chip(m)+'<button class="btn sm ghost" data-card="'+m.id+'">كارت</button>'
+   +'<div class="card">'+(list.length?list.map(m=>{const w=waLink(m);
+      return '<div class="mrow"><div class="top"><div><div class="nm">'+esc(m.name)+'</div>'
+      +'<div class="sub">'+esc(m.code)+' · <span dir="rtl">'+esc(ar2en(m.planName))+'</span> · لحد '+esc(m.end)+''+(m.phone?' · '+esc(m.phone)+'':'')+'</div></div>'+chip(m)+'</div>'
+      +'<div class="acts"><button class="btn sm" data-renew="'+m.id+'">تجديد</button>'
       +'<button class="btn sm ghost" data-edit="'+m.id+'">تعديل</button>'
-      +'<button class="btn sm" data-renew="'+m.id+'">تجديد</button></div></div>').join(""):'<div class="muted">مفيش أعضاء لسه.</div>')+'</div>';
+      +'<button class="btn sm ghost" data-card="'+m.id+'">كارت</button>'
+      +(w?'<a class="btn sm wa" href="'+w+'" target="_blank" rel="noopener">واتساب</a>':'')
+      +'</div></div>';}).join(""):'<div class="muted">مفيش أعضاء لسه.</div>')+'</div>';
 }
 
 function payView(){
-  const total=(S.payments||[]).reduce((a,p)=>a+ +p.amount,0);
-  return '<div class="card"><h2>المدفوعات</h2><div class="kpi"><div><b>'+total+'</b><span>إجمالي المسجل</span></div><div><b>'+(S.payments||[]).length+'</b><span>عدد الدفعات</span></div></div></div>'
-   +'<div class="card">'+(S.payments.length?S.payments.map(p=>'<div class="row"><div><div class="nm">'+esc(p.memberName)+'</div><div class="sub">'+esc(p.note||"")+' · '+esc(p.date)+'</div></div><div class="sp"><b style="color:var(--acc)">'+p.amount+'</b></div></div>').join(""):'<div class="muted">مفيش مدفوعات.</div>')+'</div>';
+  const all=(S.payments||[]);
+  const t0=S.today||"";
+  const mo=t0.slice(0,7);
+  const sum=f=>f.reduce((a,p)=>a+ +p.amount,0);
+  return '<div class="card"><h2>المدفوعات</h2><div class="kpi">'
+   +'<div><b>'+sum(all.filter(p=>p.date===t0))+'</b><span>إيراد النهاردة</span></div>'
+   +'<div><b>'+sum(all.filter(p=>(p.date||"").slice(0,7)===mo))+'</b><span>إيراد الشهر</span></div>'
+   +'<div><b>'+sum(all)+'</b><span>الإجمالي كله</span></div>'
+   +'<div><b>'+all.length+'</b><span>عدد الدفعات</span></div></div></div>'
+   +'<div class="card">'+(all.length?all.map(p=>'<div class="mrow"><div class="top"><div><div class="nm">'+esc(p.memberName)+'</div><div class="sub">'+esc(p.note||"")+' · '+esc(p.date)+'</div></div><div style="font-weight:900;color:var(--acc);font-size:17px">'+p.amount+'</div></div></div>').join(""):'<div class="muted">مفيش مدفوعات.</div>')+'</div>';
 }
 
 function reportView(){
@@ -125,6 +158,7 @@ function render(){
   el("app").innerHTML=setView();
   el("gname").textContent=(S&&S.settings&&S.settings.gymName)||"منظومة الجيم";
   el("out").style.display=(tok&&S)?"":"none";
+  el("setg").style.display=(tok&&S)?"":"none";
   el("tabs").style.display=(tok&&S)?"flex":"none";
   if(tok&&S){
     const items=[["checkin","الدخول"],["members","الأعضاء"],["pay","المدفوعات"],["report","التقارير"]];
@@ -139,14 +173,17 @@ function bind(){
   const g=el("go");
   if(g) g.onclick=async()=>{ el("e").textContent=""; try{ const r=await api("/api/login",{method:"POST",body:JSON.stringify({user:el("u").value,password:el("p").value})}); tok=r.token; localStorage.setItem(K,tok); await load(); }catch(e){ el("e").textContent=e.message; } };
   const o=el("out"); if(o) o.onclick=()=>{ tok=""; localStorage.removeItem(K); S=null; render(); };
+  const sg=el("setg"); if(sg) sg.onclick=()=>settingsView();
   const c=el("do");
   if(c) c.onclick=async()=>{
     const code=el("code").value.trim(); if(!code) return;
     try{
       const r=await api("/api/checkin",{method:"POST",body:JSON.stringify({code:code})});
       const m=r.member, cls=m.status==="ok"?"g":(m.status==="soon"?"y":"r");
-      el("res").innerHTML='<div class="res '+cls+'"><div class="big">'+esc(m.name)+'</div><div class="muted">'+esc(m.code)+' · '+esc(m.planName)+'</div><div style="margin-top:6px">'+chip(m)+'</div>'
-        +(m.status==="expired"?'<div style="margin-top:8px;color:#ff8080;font-weight:700">الاشتراك خلص — لازم تجديد</div>':'')
+      beep(m.status!=="expired");
+      el("res").innerHTML='<div class="res '+cls+'"><div class="big">'+esc(m.name)+'</div><div class="muted">'+esc(m.code)+' · <span dir="rtl">'+esc(ar2en(m.planName))+'</span></div><div style="margin-top:6px">'+chip(m)+'</div>'
+        +(m.status==="expired"?'<div class="alert r">الاشتراك خلص — جدد حالًا</div>':'')
+        +(m.status==="soon"?'<div class="alert y">قرب يخلص — ذكّره يجدد</div>':'')
         +'<div class="muted" style="margin-top:6px">اتسجل '+esc(r.checkin.time)+'</div></div>';
       el("code").value=""; await load();
     }catch(e){ el("res").innerHTML='<div class="res r"><div class="big">مش موجود</div><div class="muted">'+esc(e.message)+'</div></div>'; el("code").value=""; }
@@ -171,6 +208,17 @@ function bind(){
   document.querySelectorAll("[data-renew]").forEach(b=>b.onclick=()=>renewForm(b.dataset.renew));
 }
 
+function settingsView(){
+  el("app").innerHTML='<div class="card"><h2>الإعدادات</h2>'
+   +'<label>اسم الجيم</label><input id="sg" value="'+esc(S.settings.gymName||"")+'">'
+   +'<label>اسم المستخدم</label><input id="su" value="'+esc(S.settings.adminUser||"")+'">'
+   +'<label>كلمة سر جديدة (سيبها فاضية لو مش هتغيرها)</label><input id="sp" type="password">'
+   +'<div class="err" id="se"></div>'
+   +'<button class="btn" id="sok">حفظ</button><button class="btn ghost" id="sc">رجوع</button></div>';
+  el("sc").onclick=()=>render();
+  el("sok").onclick=async()=>{ try{ await api("/api/settings",{method:"POST",body:JSON.stringify({gymName:el("sg").value,adminUser:el("su").value,adminPass:el("sp").value})}); await load(); tab="checkin"; render(); }catch(e){ el("se").textContent=e.message; } };
+}
+
 function cardView(id){
   const m=S.members.find(x=>x.id===id); if(!m) return;
   el("app").innerHTML='<div class="card" style="text-align:center"><h2>كارت العضو</h2>'
@@ -191,7 +239,7 @@ function memberForm(id){
   el("app").innerHTML='<div class="card"><h2>'+(m?"تعديل عضو":"عضو جديد")+'</h2>'
    +'<label>الاسم</label><input id="fn" value="'+esc(m?m.name:"")+'">'
    +'<label>الموبايل</label><input id="fp" inputmode="tel" value="'+esc(m?m.phone:"")+'">'
-   +'<label>الخطة</label><select id="fpl">'+S.plans.map(p=>'<option value="'+p.id+'" '+(m&&m.planId===p.id?"selected":"")+'>'+esc(p.name)+' — '+p.price+'</option>').join("")+'</select>'
+   +'<label>الخطة</label><select id="fpl">'+S.plans.map(p=>'<option value="'+p.id+'" '+(m&&m.planId===p.id?"selected":"")+'>'+esc(ar2en(p.name))+' — '+p.price+'</option>').join("")+'</select>'
    +'<label>البداية</label><input id="fs" type="date" value="'+esc(m?m.start:(S.today||""))+'">'
    +(m?'':'<label>المدفوع (اختياري)</label><input id="fpaid" inputmode="numeric" placeholder="0">')
    +'<div class="err" id="fe"></div>'
@@ -209,7 +257,7 @@ function renewForm(id){
   const m=S.members.find(x=>x.id===id); if(!m) return;
   el("app").innerHTML='<div class="card"><h2>تجديد — '+esc(m.name)+'</h2>'
    +'<div class="muted" style="margin-bottom:8px">الحالي: '+esc(m.planName)+' · '+esc(m.end)+'</div>'
-   +'<label>الخطة</label><select id="rpl">'+S.plans.map(p=>'<option value="'+p.id+'" '+(m.planId===p.id?"selected":"")+'>'+esc(p.name)+' — '+p.price+'</option>').join("")+'</select>'
+   +'<label>الخطة</label><select id="rpl">'+S.plans.map(p=>'<option value="'+p.id+'" '+(m.planId===p.id?"selected":"")+'>'+esc(ar2en(p.name))+' — '+p.price+'</option>').join("")+'</select>'
    +'<label>المدفوع</label><input id="rpaid" inputmode="numeric" value="'+(S.plans.find(p=>p.id===m.planId)||{}).price||""+'">'
    +'<div class="err" id="re"></div><button class="btn" id="rok">تجديد</button><button class="btn ghost" id="rc">رجوع</button></div>';
   el("rc").onclick=()=>render();
