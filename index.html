@@ -214,9 +214,21 @@ function settingsView(){
    +'<label>اسم المستخدم</label><input id="su" value="'+esc(S.settings.adminUser||"")+'">'
    +'<label>كلمة سر جديدة (سيبها فاضية لو مش هتغيرها)</label><input id="sp" type="password">'
    +'<div class="err" id="se"></div>'
-   +'<button class="btn" id="sok">حفظ</button><button class="btn ghost" id="sc">رجوع</button></div>';
+   +'<button class="btn" id="sok">حفظ</button></div>'
+   +'<div class="card"><h2>الخطط والأسعار</h2>'
+   +S.plans.map(p=>'<div style="display:flex;gap:8px;align-items:flex-end;margin-bottom:10px">'
+      +'<div style="flex:2"><label>الاسم</label><input data-pn="'+p.id+'" value="'+esc(ar2en(p.name))+'"></div>'
+      +'<div style="flex:1"><label>أيام</label><input data-pd="'+p.id+'" inputmode="numeric" value="'+p.days+'"></div>'
+      +'<div style="flex:1"><label>السعر</label><input data-pp="'+p.id+'" inputmode="numeric" value="'+p.price+'"></div>'
+      +'</div>').join("")
+   +'<button class="btn ghost" id="padd">+ خطة جديدة</button>'
+   +'<div class="err" id="pe"></div>'
+   +'<button class="btn" id="pok">حفظ الخطط</button></div>'
+   +'<button class="btn ghost" id="sc">رجوع</button>';
   el("sc").onclick=()=>render();
   el("sok").onclick=async()=>{ try{ await api("/api/settings",{method:"POST",body:JSON.stringify({gymName:el("sg").value,adminUser:el("su").value,adminPass:el("sp").value})}); await load(); tab="checkin"; render(); }catch(e){ el("se").textContent=e.message; } };
+  el("padd").onclick=async()=>{ try{ await api("/api/plan",{method:"POST",body:JSON.stringify({name:"خطة جديدة",days:30,price:0})}); await load(); render(); }catch(e){ el("pe").textContent=e.message; } };
+  el("pok").onclick=async()=>{ el("pe").textContent=""; try{ for(const pl of S.plans){ const n=document.querySelector('[data-pn="'+pl.id+'"]'), d=document.querySelector('[data-pd="'+pl.id+'"]'), r=document.querySelector('[data-pp="'+pl.id+'"]'); if(!n) continue; await api("/api/plan",{method:"POST",body:JSON.stringify({id:pl.id,name:n.value,days:d.value,price:r.value})}); } await load(); render(); }catch(e){ el("pe").textContent=e.message; } };
 }
 
 function cardView(id){
@@ -241,10 +253,16 @@ function memberForm(id){
    +'<label>الموبايل</label><input id="fp" inputmode="tel" value="'+esc(m?m.phone:"")+'">'
    +'<label>الخطة</label><select id="fpl">'+S.plans.map(p=>'<option value="'+p.id+'" '+(m&&m.planId===p.id?"selected":"")+'>'+esc(ar2en(p.name))+' — '+p.price+'</option>').join("")+'</select>'
    +'<label>البداية</label><input id="fs" type="date" value="'+esc(m?m.start:(S.today||""))+'">'
-   +(m?'':'<label>المدفوع (اختياري)</label><input id="fpaid" inputmode="numeric" placeholder="0">')
+   +(m?'':'<label>المدفوع</label><input id="fpaid" inputmode="numeric" value="'+(((S.plans.find(p=>p.id===(m?m.planId:(S.plans[0]||{}).id)))||{}).price||0)+'">')
    +'<div class="err" id="fe"></div>'
-   +'<button class="btn" id="fok">حفظ</button><button class="btn ghost" id="fc">رجوع</button></div>';
+   +'<button class="btn" id="fok">حفظ</button><button class="btn ghost" id="fc">رجوع</button>'
+   +(m?'<button class="btn ghost" id="fdel" style="color:#d43b3b;border-color:rgba(240,90,90,.45)">حذف العضو</button>':'')
+   +'</div>';
   el("fc").onclick=()=>render();
+  const fdel=el("fdel");
+  if(fdel) fdel.onclick=async()=>{ if(!confirm("تحذف "+m.name+" نهائي؟")) return; try{ await api("/api/member/delete",{method:"POST",body:JSON.stringify({id:m.id})}); await load(); }catch(e){ el("fe").textContent=e.message; } };
+  const fpl=el("fpl");
+  if(fpl) fpl.onchange=()=>{ const pl=S.plans.find(p=>p.id===fpl.value); if(pl&&el("fpaid")) el("fpaid").value=pl.price; };
   el("fok").onclick=async()=>{
     const body={id:m?m.id:undefined,name:el("fn").value,phone:el("fp").value,planId:el("fpl").value,start:el("fs").value};
     if(!m) body.paid=el("fpaid").value;
