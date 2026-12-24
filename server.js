@@ -30,7 +30,7 @@ function load(){
 }
 function save(){ const t=DATA_FILE+".tmp"; fs.writeFileSync(t,JSON.stringify(DB,null,2),"utf8"); fs.renameSync(t,DATA_FILE); }
 function json(res,code,obj){ const b=JSON.stringify(obj); res.writeHead(code,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}); res.end(b); }
-function readBody(req){ return new Promise(function(ok,no){ let d=""; req.on("data",c=>{ d+=c; if(d.length>2e6) req.destroy(); }); req.on("end",()=>{ try{ ok(d?JSON.parse(d):{}); }catch(e){ no(e); } }); }); }
+function readBody(req){ return new Promise(function(ok,no){ let d=""; req.on("data",c=>{ d+=c; if(d.length>8e6) req.destroy(); }); req.on("end",()=>{ try{ ok(d?JSON.parse(d):{}); }catch(e){ no(e); } }); }); }
 function pad(n){ return String(n).padStart(2,"0"); }
 function today(){ const d=new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
 function addDays(s,n){ const p=String(s).split("-").map(Number); const d=new Date(p[0],p[1]-1,p[2]); d.setDate(d.getDate()+n); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
@@ -148,6 +148,30 @@ const server=http.createServer(async function(req,res){
       if(b.adminUser) DB.settings.adminUser=String(b.adminUser).slice(0,30);
       if(b.adminPass&&String(b.adminPass).length>=4) DB.settings.adminPass=String(b.adminPass);
       save(); return json(res,200,{ok:true});
+    }
+    if(p==="/api/export"&&req.method==="GET"){
+      if(!auth(req)) return json(res,401,{error:"لازم تدخل"});
+      const copy=JSON.parse(JSON.stringify(DB));
+      delete copy.settings.adminPass;
+      const body=JSON.stringify({app:"gym",version:1,exported:new Date().toISOString(),data:copy},null,2);
+      res.writeHead(200,{"Content-Type":"application/json; charset=utf-8","Content-Disposition":'attachment; filename="gym-backup-'+today()+'.json"',"Cache-Control":"no-store"});
+      return res.end(body);
+    }
+    if(p==="/api/import"&&req.method==="POST"){
+      if(!auth(req)) return json(res,401,{error:"لازم تدخل"});
+      const b=await readBody(req);
+      const d=b&&b.data?b.data:(b&&Array.isArray(b.members)?b:null);
+      if(!d||!Array.isArray(d.members)) return json(res,400,{error:"الملف مش نسخة صحيحة"});
+      try{ fs.writeFileSync(DATA_FILE+".before-restore-"+Date.now()+".json",JSON.stringify(DB,null,2),"utf8"); }catch(e){}
+      const oldPass=DB.settings.adminPass;
+      DB.settings=Object.assign({},DEFAULTS.settings,d.settings||{});
+      DB.settings.adminPass=oldPass;
+      DB.plans=Array.isArray(d.plans)&&d.plans.length?d.plans:DEFAULTS.plans.slice();
+      DB.members=Array.isArray(d.members)?d.members:[];
+      DB.payments=Array.isArray(d.payments)?d.payments:[];
+      DB.checkins=Array.isArray(d.checkins)?d.checkins:[];
+      save();
+      return json(res,200,{ok:true,members:DB.members.length,payments:DB.payments.length});
     }
     if(p.startsWith("/api/")) return json(res,404,{error:"not found"});
     return serveStatic(req,res,p);
