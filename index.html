@@ -129,7 +129,8 @@ function payView(){
    +'<div><b>'+sum(all.filter(p=>(p.date||"").slice(0,7)===mo))+'</b><span>إيراد الشهر</span></div>'
    +'<div><b>'+sum(all)+'</b><span>الإجمالي كله</span></div>'
    +'<div><b>'+all.length+'</b><span>عدد الدفعات</span></div></div></div>'
-   +'<div class="card">'+(all.length?all.map(p=>'<div class="mrow"><div class="top"><div><div class="nm">'+esc(p.memberName)+'</div><div class="sub">'+esc(p.note||"")+' · '+esc(p.date)+'</div></div><div style="font-weight:900;color:var(--acc);font-size:17px">'+p.amount+'</div></div></div>').join(""):'<div class="muted">مفيش مدفوعات.</div>')+'</div>';
+   +'<div class="card">'+(all.length?all.map(p=>'<div class="mrow"><div class="top"><div><div class="nm">'+esc(p.memberName)+'</div><div class="sub">'+esc(p.note||"")+' · '+esc(p.date)+'</div></div><div style="font-weight:900;color:var(--acc);font-size:17px">'+p.amount+'</div></div>'
+      +'<div class="acts"><button class="btn sm ghost" data-pedit="'+p.id+'">تعديل المبلغ</button><button class="btn sm ghost" data-pdel="'+p.id+'" style="color:#d43b3b;border-color:rgba(240,90,90,.45)">حذف</button></div></div>').join(""):'<div class="muted">مفيش مدفوعات.</div>')+'</div>';
 }
 
 function reportView(){
@@ -211,6 +212,21 @@ function bind(){
   document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>memberForm(b.dataset.edit));
   document.querySelectorAll("[data-card]").forEach(b=>b.onclick=()=>cardView(b.dataset.card));
   document.querySelectorAll("[data-renew]").forEach(b=>b.onclick=()=>renewForm(b.dataset.renew));
+  document.querySelectorAll("[data-pedit]").forEach(b=>b.onclick=async()=>{
+    const p=(S.payments||[]).find(x=>x.id===b.dataset.pedit); if(!p) return;
+    const v=prompt("المبلغ الصح لدفعة "+p.memberName+":",p.amount);
+    if(v===null) return;
+    const n=+v;
+    if(!(n>0)){ alert("اكتب مبلغ صح"); return; }
+    try{ await api("/api/payment/update",{method:"POST",body:JSON.stringify({id:p.id,amount:n})}); await load(); render(); }
+    catch(e){ alert(e.message||"حصلت مشكلة"); }
+  });
+  document.querySelectorAll("[data-pdel]").forEach(b=>b.onclick=async()=>{
+    const p=(S.payments||[]).find(x=>x.id===b.dataset.pdel); if(!p) return;
+    if(!confirm("تحذف دفعة "+p.memberName+" بمبلغ "+p.amount+"؟")) return;
+    try{ await api("/api/payment/delete",{method:"POST",body:JSON.stringify({id:p.id})}); await load(); render(); }
+    catch(e){ alert(e.message||"حصلت مشكلة"); }
+  });
 }
 
 function settingsView(){

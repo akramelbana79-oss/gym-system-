@@ -132,6 +132,26 @@ const server=http.createServer(async function(req,res){
       DB.payments.push({id:newId("pay"),memberId:m.id,memberName:m.name,amount:amount,date:today(),method:String(b.method||"كاش").slice(0,20),note:String(b.note||"").slice(0,80)});
       save(); return json(res,200,{ok:true});
     }
+    if(p==="/api/payment/delete"&&req.method==="POST"){
+      if(!auth(req)) return json(res,401,{error:"لازم تدخل"});
+      const b=await readBody(req);
+      const i=DB.payments.findIndex(x=>x.id===String(b.id||""));
+      if(i<0) return json(res,404,{error:"الدفعة مش موجودة"});
+      DB.payments.splice(i,1); save();
+      return json(res,200,{ok:true});
+    }
+    if(p==="/api/payment/update"&&req.method==="POST"){
+      if(!auth(req)) return json(res,401,{error:"لازم تدخل"});
+      const b=await readBody(req);
+      const pay=DB.payments.find(x=>x.id===String(b.id||""));
+      if(!pay) return json(res,404,{error:"الدفعة مش موجودة"});
+      const amount=+b.amount;
+      if(!(amount>0)) return json(res,400,{error:"اكتب المبلغ"});
+      pay.amount=amount;
+      if(typeof b.note==="string") pay.note=b.note.slice(0,80);
+      save();
+      return json(res,200,{ok:true,payment:pay});
+    }
     if(p==="/api/plan"&&req.method==="POST"){
       if(!auth(req)) return json(res,401,{error:"لازم تدخل"});
       const b=await readBody(req);
