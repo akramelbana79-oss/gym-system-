@@ -1,0 +1,10 @@
+{
+  "name": "sultangym",
+  "version": "1.0.0",
+  "private": true,
+  "description": "منظومة الجيم - SULTAN",
+  "scripts": {
+    "build": "node -e \"console.log('no build step needed')\"",
+    "start": "node server.js"
+  }
+}

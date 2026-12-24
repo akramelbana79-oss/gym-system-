@@ -1,0 +1,10 @@
+{
+ "settings": {"gymName":"جيم النادي","adminUser":"admin","adminPass":"1234","tz":"Africa/Cairo","currency":"ج.م"},
+ "plans": [
+  {"id":"p1","name":"شهر","days":30,"price":400},
+  {"id":"p2","name":"٣ شهور","days":90,"price":1050},
+  {"id":"p3","name":"٦ شهور","days":180,"price":1800},
+  {"id":"p4","name":"سنة","days":365,"price":3200}
+ ],
+ "members": [], "payments": [], "checkins": []
+}

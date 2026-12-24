@@ -1,0 +1,222 @@
+<!doctype html><html dir="rtl" lang="ar"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>منظومة الجيم</title>
+<link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+/* theme: white + turquoise */
+:root{--bg:#FFFFFF;--card:#F8FAFB;--card2:#F0F3F6;--line:#E3E8ED;--line2:#E9EDF1;--line3:#EDF1F4;--acc:#0A8F84;--accfill:#0FB5A6;--btnink:#FFFFFF;--accbg:rgba(15,181,166,.12);--accbr:rgba(15,181,166,.32);--ink:#11161C;--ink2:#2B333C;--mut:#6B7684;--mut2:#98A1AC;--font:'Almarai',sans-serif}
+*{box-sizing:border-box;margin:0;padding:0;font-family:var(--font)}
+body{background:var(--bg);color:var(--ink);min-height:100vh}
+.wrap{max-width:560px;margin:0 auto;padding:14px 14px 90px}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 4px 14px}
+header .g{font-size:19px;font-weight:900;color:var(--acc)}
+header .o{background:var(--card2);border:1px solid var(--line);color:var(--ink2);border-radius:999px;padding:7px 14px;font-size:12px;cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+h2{font-size:15px;margin-bottom:10px;color:var(--acc)}
+label{display:block;font-size:12px;color:var(--mut);margin:10px 0 5px}
+input,select,textarea{width:100%;background:var(--card2);border:1px solid var(--line2);color:var(--ink);border-radius:12px;padding:12px;font-size:15px;font-family:inherit}
+input:focus,select:focus{outline:none;border-color:var(--acc)}
+.btn{width:100%;background:var(--accfill);color:var(--btnink);border:0;border-radius:14px;padding:14px;font-weight:900;font-size:15px;cursor:pointer;margin-top:12px}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink2)}
+.btn.sm{width:auto;padding:8px 12px;font-size:12.5px;border-radius:10px;margin:0}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line3)}
+.row>div:first-child{flex:1 1 100%;min-width:0}
+.row:last-child{border-bottom:0}
+.row .nm{font-weight:700;font-size:14.5px}
+.row .sub{font-size:11.5px;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .sp{margin-inline-start:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chip{font-size:11px;border-radius:999px;padding:3px 9px;font-weight:700;white-space:nowrap}
+.ok{background:rgba(60,200,120,.14);color:#5ad19a;border:1px solid rgba(60,200,120,.35)}
+.soon{background:var(--accbg);color:var(--acc);border:1px solid var(--accbr)}
+.exp{background:rgba(240,90,90,.14);color:#ff8080;border:1px solid rgba(240,90,90,.4)}
+.tabs{position:fixed;bottom:0;left:0;right:0;background:#FFFFFF;border-top:1px solid var(--line2);display:flex;justify-content:space-around;padding:8px 0 max(8px,env(safe-area-inset-bottom))}
+.tabs button{background:none;border:0;color:var(--mut2);font-size:11.5px;font-weight:700;padding:6px 10px;cursor:pointer}
+.tabs button.on{color:var(--acc)}
+.big{font-size:26px;font-weight:900;text-align:center;margin:6px 0}
+.res{border-radius:16px;padding:18px;text-align:center;margin-bottom:14px}
+.res.g{background:rgba(60,200,120,.12);border:1px solid rgba(60,200,120,.4)}
+.res.y{background:var(--accbg);border:1px solid var(--accbr)}
+.res.r{background:rgba(240,90,90,.12);border:1px solid rgba(240,90,90,.45)}
+.muted{color:var(--mut);font-size:12.5px}
+.kpi{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi div{background:var(--card2);border:1px solid var(--line2);border-radius:14px;padding:12px;text-align:center}
+.kpi b{display:block;font-size:22px;color:var(--acc)}
+.kpi span{font-size:11px;color:var(--mut)}
+.qrbox{background:#fff;padding:10px;border-radius:12px;display:inline-block}
+.err{color:#ff8080;font-size:12.5px;margin-top:8px}
+@media print{.tabs,header,.btn{display:none!important}body{background:#fff;color:#000}.card{border:0;background:#fff}.qrbox{border:1px solid #000}}
+</style></head><body>
+<div class="wrap">
+  <header><div class="g" id="gname">منظومة الجيم</div><button class="o" id="out" style="display:none">خروج</button></header>
+  <div id="app"></div>
+</div>
+<nav class="tabs" id="tabs" style="display:none"></nav>
+<script>
+const K="gym_token";
+let S=null, tab="checkin", msg="", tok=localStorage.getItem(K)||"";
+function el(id){return document.getElementById(id);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function api(p,opt){ opt=opt||{}; const h=Object.assign({"Content-Type":"application/json"},opt.headers||{}); if(tok) h["x-token"]=tok;
+  const r=await fetch(p,Object.assign({},opt,{headers:h})); const d=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.error||"خطأ"); return d; }
+function daysAr(n){ if(n<0) return "خلص من "+Math.abs(n)+" يوم"; if(n===0) return "آخر يوم النهاردة"; return "فاضل "+n+" يوم"; }
+function chip(m){ const c=m.status==="ok"?"ok":(m.status==="soon"?"soon":"exp"); return '<span class="chip '+c+'">'+esc(daysAr(m.daysLeft))+'</span>'; }
+
+function loginView(){ return '<div class="card"><h2>دخول الإدارة</h2>'
+  +'<label>اسم المستخدم</label><input id="u" value="admin">'
+  +'<label>كلمة السر</label><input id="p" type="password">'
+  +'<div class="err" id="e"></div><button class="btn" id="go">دخول</button></div>'; }
+
+function checkinView(){
+  return '<div class="card"><h2>تسجيل الدخول</h2>'
+   +'<div class="muted">قرّب الكارت من القارئ، أو اكتب الكود، أو استخدم كاميرا الموبايل.</div>'
+   +'<input id="code" placeholder="G0001" style="margin-top:10px;text-align:center;font-size:20px;letter-spacing:2px" autocomplete="off">'
+   +'<button class="btn" id="do">تسجيل</button>'
+   +'<button class="btn ghost" id="cam">📷 مسح بالكاميرا</button>'
+   +'<div id="res"></div></div>'
+   +'<div class="card"><h2>دخلوا النهاردة ('+(S.checkins||[]).length+')</h2>'
+   +(S.checkins.length?S.checkins.map(c=>'<div class="row"><div><div class="nm">'+esc(c.name)+'</div><div class="sub">'+esc(c.time)+'</div></div></div>').join(""):'<div class="muted">لسه محدش دخل.</div>')
+   +'</div>';
+}
+
+function membersView(){
+  const q=(S.q||"").toLowerCase();
+  const list=S.members.filter(m=>!q||m.name.toLowerCase().includes(q)||m.code.toLowerCase().includes(q)||(m.phone||"").includes(q));
+  return '<div class="card"><h2>الأعضاء ('+S.members.length+')</h2>'
+   +'<input id="q" placeholder="ابحث بالاسم أو الكود أو الموبايل" value="'+esc(S.q||"")+'">'
+   +'<button class="btn" id="addm">+ عضو جديد</button></div>'
+   +'<div class="card">'+(list.length?list.map(m=>'<div class="row"><div><div class="nm">'+esc(m.name)+' <span class="muted">'+esc(m.code)+'</span></div>'
+      +'<div class="sub">'+esc(m.planName)+' · لحد '+esc(m.end)+'</div></div>'
+      +'<div class="sp">'+chip(m)+'<button class="btn sm ghost" data-card="'+m.id+'">كارت</button>'
+      +'<button class="btn sm ghost" data-edit="'+m.id+'">تعديل</button>'
+      +'<button class="btn sm" data-renew="'+m.id+'">تجديد</button></div></div>').join(""):'<div class="muted">مفيش أعضاء لسه.</div>')+'</div>';
+}
+
+function payView(){
+  const total=(S.payments||[]).reduce((a,p)=>a+ +p.amount,0);
+  return '<div class="card"><h2>المدفوعات</h2><div class="kpi"><div><b>'+total+'</b><span>إجمالي المسجل</span></div><div><b>'+(S.payments||[]).length+'</b><span>عدد الدفعات</span></div></div></div>'
+   +'<div class="card">'+(S.payments.length?S.payments.map(p=>'<div class="row"><div><div class="nm">'+esc(p.memberName)+'</div><div class="sub">'+esc(p.note||"")+' · '+esc(p.date)+'</div></div><div class="sp"><b style="color:var(--acc)">'+p.amount+'</b></div></div>').join(""):'<div class="muted">مفيش مدفوعات.</div>')+'</div>';
+}
+
+function reportView(){
+  const soon=S.members.filter(m=>m.status==="soon").length, exp=S.members.filter(m=>m.status==="expired").length;
+  const month=(S.today||"").slice(0,7);
+  const rev=(S.payments||[]).filter(p=>(p.date||"").slice(0,7)===month).reduce((a,p)=>a+ +p.amount,0);
+  return '<div class="card"><h2>النهاردة</h2><div class="kpi">'
+   +'<div><b>'+(S.checkins||[]).length+'</b><span>دخول النهاردة</span></div>'
+   +'<div><b>'+S.members.length+'</b><span>إجمالي الأعضاء</span></div></div></div>'
+   +'<div class="card"><h2>الاشتراكات</h2><div class="kpi">'
+   +'<div><b>'+soon+'</b><span>قرب يخلص (٧ أيام)</span></div>'
+   +'<div><b>'+exp+'</b><span>خلص خلاص</span></div></div>'
+   +(exp?S.members.filter(m=>m.status==="expired").slice(0,10).map(m=>'<div class="row"><div><div class="nm">'+esc(m.name)+'</div><div class="sub">'+esc(m.end)+'</div></div><div class="sp"><button class="btn sm" data-renew="'+m.id+'">تجديد</button></div></div>').join(""):'')
+   +'</div>'
+   +'<div class="card"><h2>إيراد الشهر</h2><div class="kpi"><div><b>'+rev+'</b><span>الشهر الحالي</span></div><div><b>'+S.plans.length+'</b><span>الخطط</span></div></div></div>';
+}
+
+function setView(){
+  if(!tok||!S) return loginView();
+  if(tab==="checkin") return checkinView();
+  if(tab==="members") return membersView();
+  if(tab==="pay") return payView();
+  return reportView();
+}
+function render(){
+  el("app").innerHTML=setView();
+  el("gname").textContent=(S&&S.settings&&S.settings.gymName)||"منظومة الجيم";
+  el("out").style.display=(tok&&S)?"":"none";
+  el("tabs").style.display=(tok&&S)?"flex":"none";
+  if(tok&&S){
+    const items=[["checkin","الدخول"],["members","الأعضاء"],["pay","المدفوعات"],["report","التقارير"]];
+    el("tabs").innerHTML=items.map(([k,t])=>'<button data-tab="'+k+'" class="'+(tab===k?"on":"")+'">'+t+'</button>').join("");
+    el("tabs").querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render();});
+  }
+  bind();
+}
+async function load(){ try{ S=await api("/api/state"); }catch(e){ if(String(e.message).includes("لازم")){ tok=""; localStorage.removeItem(K); } } render(); }
+
+function bind(){
+  const g=el("go");
+  if(g) g.onclick=async()=>{ el("e").textContent=""; try{ const r=await api("/api/login",{method:"POST",body:JSON.stringify({user:el("u").value,password:el("p").value})}); tok=r.token; localStorage.setItem(K,tok); await load(); }catch(e){ el("e").textContent=e.message; } };
+  const o=el("out"); if(o) o.onclick=()=>{ tok=""; localStorage.removeItem(K); S=null; render(); };
+  const c=el("do");
+  if(c) c.onclick=async()=>{
+    const code=el("code").value.trim(); if(!code) return;
+    try{
+      const r=await api("/api/checkin",{method:"POST",body:JSON.stringify({code:code})});
+      const m=r.member, cls=m.status==="ok"?"g":(m.status==="soon"?"y":"r");
+      el("res").innerHTML='<div class="res '+cls+'"><div class="big">'+esc(m.name)+'</div><div class="muted">'+esc(m.code)+' · '+esc(m.planName)+'</div><div style="margin-top:6px">'+chip(m)+'</div>'
+        +(m.status==="expired"?'<div style="margin-top:8px;color:#ff8080;font-weight:700">الاشتراك خلص — لازم تجديد</div>':'')
+        +'<div class="muted" style="margin-top:6px">اتسجل '+esc(r.checkin.time)+'</div></div>';
+      el("code").value=""; await load();
+    }catch(e){ el("res").innerHTML='<div class="res r"><div class="big">مش موجود</div><div class="muted">'+esc(e.message)+'</div></div>'; el("code").value=""; }
+    el("code").focus();
+  };
+  const cam=el("cam");
+  if(cam) cam.onclick=async()=>{
+    if(!("BarcodeDetector" in window)){ el("res").innerHTML='<div class="res y"><div class="muted">المتصفح ده مش بيدعم المسح بالكاميرا. استخدم القارئ أو اكتب الكود.</div></div>'; return; }
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+      const v=document.createElement("video"); v.srcObject=stream; v.setAttribute("playsinline",""); await v.play();
+      el("res").innerHTML=''; el("res").appendChild(v); v.style.width="100%"; v.style.borderRadius="14px";
+      const det=new BarcodeDetector({formats:["qr_code","code_128","ean_13"]});
+      const t=setInterval(async()=>{ const codes=await det.detect(v); if(codes.length){ clearInterval(t); stream.getTracks().forEach(x=>x.stop()); el("code").value=codes[0].rawValue; el("do").click(); } },400);
+      setTimeout(()=>{ clearInterval(t); stream.getTracks().forEach(x=>x.stop()); },60000);
+    }catch(e){ el("res").innerHTML='<div class="res r"><div class="muted">مش قادر أفتح الكاميرا</div></div>'; }
+  };
+  const add=el("addm"); if(add) add.onclick=()=>memberForm(null);
+  const q=el("q"); if(q) q.oninput=()=>{ S.q=q.value; const v=q.value; render(); const n=el("q"); if(n){ n.value=v; n.focus(); } };
+  document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>memberForm(b.dataset.edit));
+  document.querySelectorAll("[data-card]").forEach(b=>b.onclick=()=>cardView(b.dataset.card));
+  document.querySelectorAll("[data-renew]").forEach(b=>b.onclick=()=>renewForm(b.dataset.renew));
+}
+
+function cardView(id){
+  const m=S.members.find(x=>x.id===id); if(!m) return;
+  el("app").innerHTML='<div class="card" style="text-align:center"><h2>كارت العضو</h2>'
+   +'<div style="font-size:20px;font-weight:900;margin:10px 0 4px">'+esc(m.name)+'</div>'
+   +'<div class="muted">'+esc(m.code)+' · '+esc(m.planName)+'</div>'
+   +'<div class="qrbox" id="qr" style="margin:16px auto"></div>'
+   +'<div class="muted">قرّب الكارت من القارئ عند الباب</div>'
+   +'<button class="btn ghost" id="pr">طباعة</button><button class="btn ghost" id="cb">رجوع</button></div>';
+  const box=el("qr");
+  if(window.QRCode){ new QRCode(box,{text:m.code,width:190,height:190,correctLevel:QRCode.CorrectLevel.M}); }
+  else { box.innerHTML='<div style="color:#000;font-size:26px;font-weight:900;padding:20px">'+esc(m.code)+'</div>'; }
+  el("pr").onclick=()=>window.print();
+  el("cb").onclick=()=>render();
+}
+
+function memberForm(id){
+  const m=id?S.members.find(x=>x.id===id):null;
+  el("app").innerHTML='<div class="card"><h2>'+(m?"تعديل عضو":"عضو جديد")+'</h2>'
+   +'<label>الاسم</label><input id="fn" value="'+esc(m?m.name:"")+'">'
+   +'<label>الموبايل</label><input id="fp" inputmode="tel" value="'+esc(m?m.phone:"")+'">'
+   +'<label>الخطة</label><select id="fpl">'+S.plans.map(p=>'<option value="'+p.id+'" '+(m&&m.planId===p.id?"selected":"")+'>'+esc(p.name)+' — '+p.price+'</option>').join("")+'</select>'
+   +'<label>البداية</label><input id="fs" type="date" value="'+esc(m?m.start:(S.today||""))+'">'
+   +(m?'':'<label>المدفوع (اختياري)</label><input id="fpaid" inputmode="numeric" placeholder="0">')
+   +'<div class="err" id="fe"></div>'
+   +'<button class="btn" id="fok">حفظ</button><button class="btn ghost" id="fc">رجوع</button></div>';
+  el("fc").onclick=()=>render();
+  el("fok").onclick=async()=>{
+    const body={id:m?m.id:undefined,name:el("fn").value,phone:el("fp").value,planId:el("fpl").value,start:el("fs").value};
+    if(!m) body.paid=el("fpaid").value;
+    try{ await api("/api/member",{method:"POST",body:JSON.stringify(body)}); await load(); }
+    catch(e){ el("fe").textContent=e.message; }
+  };
+}
+
+function renewForm(id){
+  const m=S.members.find(x=>x.id===id); if(!m) return;
+  el("app").innerHTML='<div class="card"><h2>تجديد — '+esc(m.name)+'</h2>'
+   +'<div class="muted" style="margin-bottom:8px">الحالي: '+esc(m.planName)+' · '+esc(m.end)+'</div>'
+   +'<label>الخطة</label><select id="rpl">'+S.plans.map(p=>'<option value="'+p.id+'" '+(m.planId===p.id?"selected":"")+'>'+esc(p.name)+' — '+p.price+'</option>').join("")+'</select>'
+   +'<label>المدفوع</label><input id="rpaid" inputmode="numeric" value="'+(S.plans.find(p=>p.id===m.planId)||{}).price||""+'">'
+   +'<div class="err" id="re"></div><button class="btn" id="rok">تجديد</button><button class="btn ghost" id="rc">رجوع</button></div>';
+  el("rc").onclick=()=>render();
+  el("rok").onclick=async()=>{
+    try{ await api("/api/renew",{method:"POST",body:JSON.stringify({memberId:m.id,planId:el("rpl").value,paid:el("rpaid").value})}); await load(); }
+    catch(e){ el("re").textContent=e.message; }
+  };
+}
+if(tok) load(); else render();
+</script></body></html>
