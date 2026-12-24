@@ -184,8 +184,13 @@ function bind(){
       el("res").innerHTML='<div class="res '+cls+'"><div class="big">'+esc(m.name)+'</div><div class="muted">'+esc(m.code)+' · <span dir="rtl">'+esc(ar2en(m.planName))+'</span></div><div style="margin-top:6px">'+chip(m)+'</div>'
         +(m.status==="expired"?'<div class="alert r">الاشتراك خلص — جدد حالًا</div>':'')
         +(m.status==="soon"?'<div class="alert y">قرب يخلص — ذكّره يجدد</div>':'')
-        +'<div class="muted" style="margin-top:6px">اتسجل '+esc(r.checkin.time)+'</div></div>';
-      el("code").value=""; await load();
+        +'<div class="muted" style="margin-top:6px">'+(r.checkin?'اتسجل '+esc(r.checkin.time):'ما اتسجلش دخول')+'</div>'
+        +(m.status==="expired"?'<button class="btn" id="rnow" style="margin-top:10px">تجديد دلوقتي</button>':'')+'</div>';
+      const html=el("res").innerHTML;
+      el("code").value="";
+      await load();
+      const box=el("res");
+      if(box){ box.innerHTML=html; const rn=el("rnow"); if(rn) rn.onclick=()=>renewForm(m.id); }
     }catch(e){ el("res").innerHTML='<div class="res r"><div class="big">مش موجود</div><div class="muted">'+esc(e.message)+'</div></div>'; el("code").value=""; }
     el("code").focus();
   };
@@ -276,9 +281,11 @@ function renewForm(id){
   el("app").innerHTML='<div class="card"><h2>تجديد — '+esc(m.name)+'</h2>'
    +'<div class="muted" style="margin-bottom:8px">الحالي: '+esc(m.planName)+' · '+esc(m.end)+'</div>'
    +'<label>الخطة</label><select id="rpl">'+S.plans.map(p=>'<option value="'+p.id+'" '+(m.planId===p.id?"selected":"")+'>'+esc(ar2en(p.name))+' — '+p.price+'</option>').join("")+'</select>'
-   +'<label>المدفوع</label><input id="rpaid" inputmode="numeric" value="'+(S.plans.find(p=>p.id===m.planId)||{}).price||""+'">'
+   +'<label>المدفوع</label><input id="rpaid" inputmode="numeric" value="'+((S.plans.find(p=>p.id===m.planId)||{}).price||"")+'">'
    +'<div class="err" id="re"></div><button class="btn" id="rok">تجديد</button><button class="btn ghost" id="rc">رجوع</button></div>';
   el("rc").onclick=()=>render();
+  const rpl=el("rpl");
+  if(rpl) rpl.onchange=()=>{ const pl=S.plans.find(p=>p.id===rpl.value); if(pl&&el("rpaid")) el("rpaid").value=pl.price; };
   el("rok").onclick=async()=>{
     try{ await api("/api/renew",{method:"POST",body:JSON.stringify({memberId:m.id,planId:el("rpl").value,paid:el("rpaid").value})}); await load(); }
     catch(e){ el("re").textContent=e.message; }

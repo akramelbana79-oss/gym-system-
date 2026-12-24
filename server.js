@@ -83,6 +83,7 @@ const server=http.createServer(async function(req,res){
       const m=DB.members.find(x=>x.code.toUpperCase()===code);
       if(!m) return json(res,404,{error:"العضو مش موجود",code:code});
       const pm=publicMember(m);
+      if(pm.status==="expired") return json(res,200,{ok:false,blocked:true,member:pm,checkin:null});
       const now=new Date();
       const rec={id:newId("c"),memberId:m.id,name:m.name,date:today(),time:pad(now.getHours())+":"+pad(now.getMinutes()),ts:now.toISOString()};
       DB.checkins.push(rec); save();
