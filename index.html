@@ -103,6 +103,11 @@ input:focus,select:focus{outline:none;border-color:var(--acc)}
 .prow .po{font-size:11px;font-weight:800;border-radius:999px;padding:3px 8px;background:var(--card2);border:1px solid var(--line);color:var(--mut);white-space:nowrap}
 .prow .po.hot{background:var(--accbg);border-color:var(--accbr);color:var(--acc)}
 .demobar{background:rgba(240,178,40,.14);border:1px solid rgba(240,178,40,.45);color:#F0B228;border-radius:14px;padding:10px 12px;font-size:12.5px;font-weight:800;text-align:center;margin-bottom:12px}
+.credit{display:flex;align-items:center;justify-content:center;gap:10px;padding:26px 6px 14px}
+.credit:before,.credit:after{content:"";height:1px;width:44px;background:linear-gradient(90deg,transparent,rgba(240,178,40,.75))}
+.credit:after{background:linear-gradient(270deg,transparent,rgba(240,178,40,.75))}
+.credit .or{color:#F0B228;font-size:10px;line-height:1;opacity:.95}
+.credit .cl{color:#F0B228;font-size:13px;font-weight:800;white-space:nowrap}
 </style></head><body>
 <div class="wrap">
   <header><div class="g" id="gname">منظومة الجيم</div><div style="display:flex;align-items:center"><button class="gear" id="setg" style="display:none">⚙</button><button class="o" id="out" style="display:none">خروج</button></div></header>
@@ -358,7 +363,7 @@ function setView(){
   return reportView();
 }
 function render(){
-  el("app").innerHTML=(DEMO?'<div class="demobar">وضع العرض — للاطلاع بس، مفيش أي تعديل أو حفظ</div>':'')+setView();
+  el("app").innerHTML=(DEMO?'<div class="demobar">وضع العرض — للاطلاع بس، مفيش أي تعديل أو حفظ</div>':'')+setView()+((tok&&S)?'<div class="credit"><span class="or">·</span><span class="cl">تنفيذ وتصميم أكرم العزب البنا</span><span class="or">·</span></div>':'');
   el("gname").textContent=(S&&S.settings&&S.settings.gymName)||"منظومة الجيم";
   el("out").style.display=(tok&&S)?"":"none";
   el("setg").style.display=(tok&&S)?"":"none";
