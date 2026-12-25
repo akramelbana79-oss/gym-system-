@@ -113,6 +113,13 @@ const K="gym_token";
 let S=null, tab="home", msg="", tok=localStorage.getItem(K)||"";
 function el(id){return document.getElementById(id);}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+function dueOf(m){ const k=String((m&&m.note)||"").match(/\[\[due:(\d+)\]\]/); return k?+k[1]:0; }
+function plainNote(n){ return String(n||"").replace(/\[\[due:\d+\]\]/g,"").trim(); }
+function setDue(m,amount){
+  const note="[[due:"+Math.max(0,Math.round(+amount||0))+"]]"+(plainNote(m.note)?" "+plainNote(m.note):"");
+  return api("/api/member",{method:"POST",body:JSON.stringify({id:m.id,name:m.name,phone:m.phone||"",note:note})});
+}
 async function api(p,opt){ opt=opt||{}; const h=Object.assign({"Content-Type":"application/json"},opt.headers||{}); if(tok) h["x-token"]=tok;
   const r=await fetch(p,Object.assign({},opt,{headers:h})); const d=await r.json().catch(()=>({}));
   if(!r.ok) throw new Error(d.error||"خطأ"); return d; }
@@ -214,7 +221,7 @@ function homeTile(n,nm,t,s,body,open){
 function homeKpi(){
   const mo=(S.today||"").slice(0,7);
   const rev=(S.payments||[]).filter(p=>(p.date||"").slice(0,7)===mo).reduce((x,p)=>x+ +p.amount,0);
-  const owed=(S.members||[]).filter(m=>+m.due>0).reduce((x,m)=>x+ +m.due,0);
+  const owed=(S.members||[]).filter(m=>dueOf(m)>0).reduce((x,m)=>x+dueOf(m),0);
   const cin=(S.checkins||[]).length;
   return '<div class="card"><h2>النهاردة</h2><div class="kpi">'
    +'<div><b>'+(S.members||[]).length+'</b><span>الأعضاء</span></div>'
@@ -227,8 +234,8 @@ function homeView(){
   const soon=(S.members||[]).filter(m=>m.status==="soon").length;
   const exp=(S.members||[]).filter(m=>m.status==="expired").length;
   const cin=(S.checkins||[]).length;
-  const owed=(S.members||[]).filter(m=>+m.due>0);
-  const owedSum=owed.reduce((a,m)=>a+ +m.due,0);
+  const owed=(S.members||[]).filter(m=>dueOf(m)>0);
+  const owedSum=owed.reduce((a,m)=>a+dueOf(m),0);
   const alrt=(soon||exp)?('<button class="alrt" data-nav="due"><span class="ai">\u23f3</span><span class="at">'
      +(soon?soon+' اشتراك قرب يخلص':'')+(soon&&exp?' و':'')+(exp?exp+' خلص':'')+' — دوس تشوف مين</span><span class="ag">\u2039</span></button>'):'';
   const t1 = hitem("settings","\ud83d\udcb0","الخطط والأسعار","عدّل الأيام والسعر وقت ما تحب")
@@ -274,15 +281,15 @@ function plansView(){
    +'<div class="card"><button class="btn" data-nav="settings">تعديل الأسعار</button></div>';
 }
 function debtView(){
-  const list=(S.members||[]).filter(m=>+m.due>0).sort((a,b)=>(+b.due)-(+a.due));
-  const total=list.reduce((a,m)=>a+ +m.due,0);
+  const list=(S.members||[]).filter(m=>dueOf(m)>0).sort((a,b)=>dueOf(b)-dueOf(a));
+  const total=list.reduce((a,m)=>a+dueOf(m),0);
   return back()+'<div class="card"><h2>عليهم فلوس</h2><div class="kpi">'
    +'<div><b>'+total+'</b><span>إجمالي المستحق</span></div>'
    +'<div><b>'+list.length+'</b><span>عدد الأعضاء</span></div></div></div>'
    +'<div class="card">'+(list.length?list.map(m=>{const w=waLink(m);
       return '<div class="mrow"><div class="top"><div><div class="nm">'+esc(m.name)+'</div>'
-      +'<div class="sub">'+esc(m.code)+' \u00b7 عليه '+m.due+' ج.م'+(m.phone?' \u00b7 '+esc(m.phone):'')+'</div></div>'
-      +'<div style="font-weight:900;color:var(--acc);font-size:18px">'+m.due+'</div></div>'
+      +'<div class="sub">'+esc(m.code)+' \u00b7 عليه '+dueOf(m)+' ج.م'+(m.phone?' \u00b7 '+esc(m.phone):'')+'</div></div>'
+      +'<div style="font-weight:900;color:var(--acc);font-size:18px">'+dueOf(m)+'</div></div>'
       +'<div class="acts"><button class="btn sm" data-paydebt="'+m.id+'">دفع</button>'
       +'<button class="btn sm ghost" data-adddebt="'+m.id+'">زوّد مبلغ</button>'
       +(w?'<a class="btn sm wa" href="'+w+'" target="_blank" rel="noopener">واتساب</a>':'')
@@ -377,18 +384,25 @@ function bind(){
   const q=el("q"); if(q) q.oninput=()=>{ S.q=q.value; const v=q.value; render(); const n=el("q"); if(n){ n.value=v; n.focus(); } };
   document.querySelectorAll("[data-paydebt]").forEach(b=>b.onclick=async()=>{
     const m=(S.members||[]).find(x=>x.id===b.dataset.paydebt); if(!m) return;
-    const v=prompt("دفع كام من "+m.name+"؟ (عليه "+m.due+")",m.due);
+    const owed=dueOf(m);
+    const v=prompt("دفع كام من "+m.name+"؟ (عليه "+owed+")",owed);
     if(v===null) return;
     const n=+v; if(!(n>0)){ alert("اكتب مبلغ صح"); return; }
-    try{ const r=await api("/api/debt/pay",{method:"POST",body:JSON.stringify({memberId:m.id,amount:n})}); await load(); render(); alert("اتسجل دفع "+r.paid+" ج.م"); }
+    const pay=Math.min(n,owed);
+    try{
+      await api("/api/payment",{method:"POST",body:JSON.stringify({memberId:m.id,amount:pay,note:"سداد مستحق"})});
+      await setDue(m,owed-pay);
+      await load(); render();
+      alert("اتسجل دفع "+pay+" ج.م"+(owed-pay>0?" — فاضل "+(owed-pay):""));
+    }
     catch(e){ alert(e.message||"حصلت مشكلة"); }
   });
   document.querySelectorAll("[data-adddebt]").forEach(b=>b.onclick=async()=>{
     const m=(S.members||[]).find(x=>x.id===b.dataset.adddebt); if(!m) return;
-    const v=prompt("زوّد كام على "+m.name+"؟",m.due||"");
+    const v=prompt("زوّد كام على "+m.name+"؟",dueOf(m)||"");
     if(v===null) return;
     const n=+v; if(!(n>0)){ alert("اكتب مبلغ صح"); return; }
-    try{ await api("/api/debt/add",{method:"POST",body:JSON.stringify({memberId:m.id,amount:n})}); await load(); render(); }
+    try{ await setDue(m,dueOf(m)+n); await load(); render(); }
     catch(e){ alert(e.message||"حصلت مشكلة"); }
   });
   document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>memberForm(b.dataset.edit));
@@ -501,8 +515,17 @@ function memberForm(id){
   if(fpl) fpl.onchange=()=>{ const pl=S.plans.find(p=>p.id===fpl.value); if(pl&&el("fpaid")) el("fpaid").value=pl.price; };
   el("fok").onclick=async()=>{
     const body={id:m?m.id:undefined,name:el("fn").value,phone:el("fp").value,planId:el("fpl").value,start:el("fs").value};
+    if(m) body.note=m.note||"";
     if(!m) body.paid=el("fpaid").value;
-    try{ await api("/api/member",{method:"POST",body:JSON.stringify(body)}); await load(); }
+    try{
+      const r=await api("/api/member",{method:"POST",body:JSON.stringify(body)});
+      if(!m){
+        const pl=S.plans.find(p=>p.id===body.planId)||S.plans[0]||{price:0};
+        const rest=Math.max(0,(+pl.price||0)-(+body.paid||0));
+        if(rest>0&&r&&r.member) await setDue({id:r.member.id,name:r.member.name,phone:r.member.phone,note:""},rest);
+      }
+      await load();
+    }
     catch(e){ el("fe").textContent=e.message; }
   };
 }
@@ -518,7 +541,14 @@ function renewForm(id){
   const rpl=el("rpl");
   if(rpl) rpl.onchange=()=>{ const pl=S.plans.find(p=>p.id===rpl.value); if(pl&&el("rpaid")) el("rpaid").value=pl.price; };
   el("rok").onclick=async()=>{
-    try{ await api("/api/renew",{method:"POST",body:JSON.stringify({memberId:m.id,planId:el("rpl").value,paid:el("rpaid").value})}); await load(); }
+    const planId=el("rpl").value, paid=el("rpaid").value;
+    try{
+      await api("/api/renew",{method:"POST",body:JSON.stringify({memberId:m.id,planId:planId,paid:paid})});
+      const pl=S.plans.find(p=>p.id===planId)||{price:0};
+      const rest=Math.max(0,(+pl.price||0)-(+paid||0));
+      if(rest>0) await setDue(m,dueOf(m)+rest);
+      await load();
+    }
     catch(e){ el("re").textContent=e.message; }
   };
 }
