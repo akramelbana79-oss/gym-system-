@@ -102,6 +102,7 @@ input:focus,select:focus{outline:none;border-color:var(--acc)}
 .prow .pp span{font-size:11px;color:var(--mut);font-weight:700}
 .prow .po{font-size:11px;font-weight:800;border-radius:999px;padding:3px 8px;background:var(--card2);border:1px solid var(--line);color:var(--mut);white-space:nowrap}
 .prow .po.hot{background:var(--accbg);border-color:var(--accbr);color:var(--acc)}
+.demobar{background:rgba(240,178,40,.14);border:1px solid rgba(240,178,40,.45);color:#F0B228;border-radius:14px;padding:10px 12px;font-size:12.5px;font-weight:800;text-align:center;margin-bottom:12px}
 </style></head><body>
 <div class="wrap">
   <header><div class="g" id="gname">منظومة الجيم</div><div style="display:flex;align-items:center"><button class="gear" id="setg" style="display:none">⚙</button><button class="o" id="out" style="display:none">خروج</button></div></header>
@@ -111,6 +112,7 @@ input:focus,select:focus{outline:none;border-color:var(--acc)}
 <script>
 const K="gym_token";
 let S=null, tab="home", msg="", tok=localStorage.getItem(K)||"";
+const DEMO=/[?&]demo=1/.test(location.search);
 function el(id){return document.getElementById(id);}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 
@@ -120,9 +122,17 @@ function setDue(m,amount){
   const note="[[due:"+Math.max(0,Math.round(+amount||0))+"]]"+(plainNote(m.note)?" "+plainNote(m.note):"");
   return api("/api/member",{method:"POST",body:JSON.stringify({id:m.id,name:m.name,phone:m.phone||"",note:note})});
 }
-async function api(p,opt){ opt=opt||{}; const h=Object.assign({"Content-Type":"application/json"},opt.headers||{}); if(tok) h["x-token"]=tok;
+async function api(p,opt){
+  if(DEMO){
+    if(p==="/api/state") return DEMO_STATE();
+    if(p==="/api/login") return {token:"demo"};
+    throw new Error("ده وضع العرض — للاطلاع بس");
+  }
+  opt=opt||{};
+  const h=Object.assign({"Content-Type":"application/json"},opt.headers||{}); if(tok) h["x-token"]=tok;
   const r=await fetch(p,Object.assign({},opt,{headers:h})); const d=await r.json().catch(()=>({}));
   if(!r.ok) throw new Error(d.error||"خطأ"); return d; }
+/*APIEND*/
 function daysAr(n){ if(n<0){ const k=Math.abs(n); return "خلص من "+k+(k>=3&&k<=10?" أيام":" يوم"); } if(n===0) return "آخر يوم النهاردة"; if(n===1) return "فاضل يوم"; if(n===2) return "فاضل يومين"; if(n<=10) return "فاضل "+n+" أيام"; return "فاضل "+n+" يوم"; }
 function ar2en(v){ return String(v==null?"":v).replace(/[\u0660-\u0669]/g,d=>String("\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669".indexOf(d))); }
 function waLink(m){ let p=String(m.phone||"").replace(/\D/g,""); if(!p) return ""; if(p.indexOf("00")===0) p=p.slice(2); if(p.charAt(0)==="0") p="20"+p.slice(1); else if(p.length===10) p="20"+p; return "https://wa.me/"+p+"?text="+encodeURIComponent("اشتراكك في الجيم خلص، تعالى جدد 💪"); }
@@ -313,6 +323,30 @@ function dueView(){
    +(exp.length?exp.map(row).join(""):'<div class="muted">مفيش اشتراكات منتهية.</div>')+'</div>';
 }
 
+function DEMO_STATE(){
+  const pad=n=>String(n).padStart(2,"0");
+  const d=new Date();
+  const fmt=x=>x.getFullYear()+"-"+pad(x.getMonth()+1)+"-"+pad(x.getDate());
+  const plus=n=>{ const x=new Date(d); x.setDate(x.getDate()+n); return fmt(x); };
+  const plans=[{id:"p1",name:"شهر",days:30,price:400},{id:"p2",name:"٣ شهور",days:90,price:1050},{id:"p3",name:"٦ شهور",days:180,price:1800},{id:"p4",name:"سنة",days:365,price:3200}];
+  const mk=(id,code,name,phone,planId,planName,days,note)=>({id:id,code:code,name:name,phone:phone,planId:planId,planName:planName,start:plus(-30),end:plus(days),daysLeft:days,status:(days<0?"expired":(days<=7?"soon":"ok")),active:true,note:note||""});
+  const members=[
+    mk("m1","G0001","احمد مصطفى","01012345678","p2","٣ شهور",62),
+    mk("m2","G0002","محمود سيد","01198765432","p1","شهر",4),
+    mk("m3","G0003","كريم عبد الله","01234567890","p1","شهر",-3,"[[due:400]]"),
+    mk("m4","G0004","سيد علي","01100001111","p3","٦ شهور",150),
+    mk("m5","G0005","يوسف حسن","01233334444","p2","٣ شهور",80,"[[due:250]]"),
+    mk("m6","G0006","مصطفى كامل","01055556666","p1","شهر",1),
+    mk("m7","G0007","عمر خالد","01177778888","p4","سنة",300),
+    mk("m8","G0008","حسام الدين","01299990000","p2","٣ شهور",6,"[[due:100]]")
+  ];
+  return {settings:{gymName:"جيم النادي",adminUser:"admin"},plans:plans,members:members,
+    payments:[{id:"pay1",memberName:"احمد مصطفى",amount:1050,date:plus(-1),note:"تجديد ٣ شهور"},
+              {id:"pay2",memberName:"سيد علي",amount:1800,date:plus(-2),note:"تجديد ٦ شهور"},
+              {id:"pay3",memberName:"عمر خالد",amount:3200,date:plus(-5),note:"تجديد سنة"}],
+    checkins:[{id:"c1",name:"احمد مصطفى",time:"18:20",date:fmt(d)},{id:"c2",name:"يوسف حسن",time:"19:05",date:fmt(d)},{id:"c3",name:"مصطفى كامل",time:"20:10",date:fmt(d)}],
+    today:fmt(d)};
+}
 function setView(){
   if(!tok||!S) return loginView();
   if(tab==="home") return homeView();
@@ -324,7 +358,7 @@ function setView(){
   return reportView();
 }
 function render(){
-  el("app").innerHTML=setView();
+  el("app").innerHTML=(DEMO?'<div class="demobar">وضع العرض — للاطلاع بس، مفيش أي تعديل أو حفظ</div>':'')+setView();
   el("gname").textContent=(S&&S.settings&&S.settings.gymName)||"منظومة الجيم";
   el("out").style.display=(tok&&S)?"":"none";
   el("setg").style.display=(tok&&S)?"":"none";
@@ -552,7 +586,7 @@ function renewForm(id){
     catch(e){ el("re").textContent=e.message; }
   };
 }
-if(tok) load(); else render();
+if(DEMO){ tok="demo"; S=DEMO_STATE(); render(); } else if(tok) load(); else render();
 </script>
 <script>
 if('serviceWorker' in navigator){
